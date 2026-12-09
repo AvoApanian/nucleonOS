@@ -1637,9 +1637,113 @@ aml_ti_fail:
 	xor	eax, eax
 	ret
 
-aml_ti_name:                          ; valeur non resolue => 0 (a resoudre avec l'interpreteur)
-	call	aml_skip_namestring
+aml_ti_name:
+	call	aml_name_string_read
+	call	aml_ti_resolve_name
+	cmp	eax, AML_NODE_NONE
+	je	aml_ti_name_done
+	call	aml_ns_node_addr
+	cmp	byte [rax + AN_TYPE], AML_NODE_METHOD
+	jne	aml_ti_name_done
+
+	push	r12
+	movzx	r12d, byte [rax + AN_AUX8]
+aml_ti_method_args:
+	test	r12d, r12d
+	jz	aml_ti_method_done
+	call	aml_read_termarg_integer
+	cmp	byte [aml_error], 0
+	jne	aml_ti_method_done
+	dec	r12d
+	jmp	aml_ti_method_args
+aml_ti_method_done:
+	pop	r12
+aml_ti_name_done:
 	xor	eax, eax
+	ret
+
+; Resout le NameString deja decode dans aml_path_*.
+; eax = index du node ou AML_NODE_NONE.
+aml_ti_resolve_name:
+	mov	eax, [aml_path_count]
+	test	eax, eax
+	jz	aml_ti_resolve_missing
+	mov	[aml_ti_resolve_count], eax
+	mov	dword [aml_ti_resolve_i], 0
+
+	; Les noms absolus et avec prefixe parent ont un depart explicite.
+	cmp	byte [aml_path_root], 0
+	jne	aml_ti_resolve_exact
+	cmp	dword [aml_path_up], 0
+	jne	aml_ti_resolve_exact
+
+	; Nom relatif : chercher le premier segment dans le scope courant,
+	; puis remonter les parents jusqu'a trouver une correspondance.
+	mov	eax, [aml_current_node]
+	mov	[aml_ti_resolve_parent], eax
+aml_ti_resolve_search:
+	lea	rsi, [aml_path_segs]
+	mov	ecx, [aml_ti_resolve_parent]
+	call	aml_ns_lookup_child
+	cmp	eax, AML_NODE_NONE
+	jne	aml_ti_resolve_first_found
+
+	mov	eax, [aml_ti_resolve_parent]
+	test	eax, eax
+	jz	aml_ti_resolve_missing
+	call	aml_ns_node_addr
+	mov	eax, [rax + AN_PARENT]
+	mov	[aml_ti_resolve_parent], eax
+	jmp	aml_ti_resolve_search
+
+aml_ti_resolve_first_found:
+	mov	[aml_ti_resolve_node], eax
+	mov	dword [aml_ti_resolve_i], 1
+	jmp	aml_ti_resolve_descend
+
+; Chemin absolu ou prefixe ^ : pas de recherche ascendante.
+aml_ti_resolve_exact:
+	call	aml_ns_resolve_start
+	mov	[aml_ti_resolve_parent], eax
+
+aml_ti_resolve_exact_loop:
+	mov	eax, [aml_ti_resolve_i]
+	cmp	eax, [aml_ti_resolve_count]
+	jae	aml_ti_resolve_exact_done
+	lea	rsi, [rel aml_path_segs]
+	lea	rsi, [rsi + rax*4]
+	mov	ecx, [aml_ti_resolve_parent]
+	call	aml_ns_lookup_child
+	cmp	eax, AML_NODE_NONE
+	je	aml_ti_resolve_missing
+	mov	[aml_ti_resolve_parent], eax
+	inc	dword [aml_ti_resolve_i]
+	jmp	aml_ti_resolve_exact_loop
+
+aml_ti_resolve_exact_done:
+	mov	eax, [aml_ti_resolve_parent]
+	ret
+
+aml_ti_resolve_descend:
+	mov	eax, [aml_ti_resolve_i]
+	cmp	eax, [aml_ti_resolve_count]
+	jae	aml_ti_resolve_descend_done
+	lea	rsi, [rel aml_path_segs]
+	lea	rsi, [rsi + rax*4]
+	mov	ecx, [aml_ti_resolve_node]
+	call	aml_ns_lookup_child
+	cmp	eax, AML_NODE_NONE
+	je	aml_ti_resolve_missing
+	mov	[aml_ti_resolve_node], eax
+	inc	dword [aml_ti_resolve_i]
+	jmp	aml_ti_resolve_descend
+
+aml_ti_resolve_descend_done:
+	mov	eax, [aml_ti_resolve_node]
+	ret
+
+aml_ti_resolve_missing:
+	mov	eax, AML_NODE_NONE
 	ret
 
 aml_ti_binop:

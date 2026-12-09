@@ -83,6 +83,10 @@ alignb	4
 aml_redraw_tick:     resd 1
 aml_ti_depth:        resd 1
 aml_ti_call_depth:   resd 1
+aml_ti_resolve_count: resd 1
+aml_ti_resolve_i:     resd 1
+aml_ti_resolve_parent: resd 1
+aml_ti_resolve_node:  resd 1
 aml_dump_done:       resb 1
 alignb	4
 
