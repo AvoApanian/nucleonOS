@@ -3,42 +3,49 @@ aml_error_truncated:
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_truncated]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_bad_package:
 	mov	byte [aml_error_kind], 2
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_bad_package]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_desync:
 	mov	byte [aml_error_kind], 3
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_desync]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_no_progress:
 	mov	byte [aml_error_kind], 4
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_no_progress]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_bad_name:
 	mov	byte [aml_error_kind], 5
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_bad_name]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
+
+aml_error_recursion:
+	mov	byte [aml_error_kind], 14
+	mov	[aml_error_offset], r14
+	lea	rdx, [aml_msg_recursion]
+	call	print_str
+	jmp	aml_recover
 
 aml_error_depth:
 	mov	byte [aml_error_kind], 6
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_depth]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_ns_full:
 	mov	byte [aml_error_kind], 7
@@ -52,21 +59,21 @@ aml_error_scope_ovf:
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_scope_ovf]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_scope_unf:
 	mov	byte [aml_error_kind], 9
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_scope_unf]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_error_invalid_node:
 	mov	byte [aml_error_kind], 10
 	mov	[aml_error_offset], r14
 	lea	rdx, [aml_msg_invalid_node]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_unsupported_opcode:
 	mov	byte [aml_error_kind], 11
@@ -87,7 +94,7 @@ aml_unsupported_opcode:
 	call	print_hex
 	lea	rdx, [newline]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_unsupported_ext_opcode:
 	mov	byte [aml_error_kind], 12
@@ -111,7 +118,7 @@ aml_unsupported_ext_opcode:
 	call	print_hex
 	lea	rdx, [newline]
 	call	print_str
-	jmp	enter_ui
+	jmp	aml_recover
 
 aml_unsupported_dataobject:
 	mov	byte [aml_error_kind], 13
@@ -122,4 +129,4 @@ aml_unsupported_dataobject:
 	lea	rdx, [aml_msg_unsupported_data]
 	call	print_str
 
-	jmp	enter_ui
+	jmp	aml_recover

@@ -363,3 +363,25 @@ aml_msg_scope_unf:
 aml_msg_invalid_node:
 	U16 "AML ERROR: INVALID NODE"
 	dw 13,10,0
+
+aml_msg_recursion:
+	U16 "AML ERROR: TOO DEEP (RECURSION)"
+	dw 13,10,0
+aml_msg_rec_kind:
+	U16 "RECOVER: ERROR CODE="
+	dw 0
+aml_msg_rec_at:
+	U16 " AT AML OFFSET "
+	dw 0
+aml_msg_rec_resume:
+	U16 " RESUME AT "
+	dw 0
+aml_msg_err_summary:
+	U16 "AML PARSE FINISHED WITH ERRORS: COUNT="
+	dw 0
+aml_msg_err_first:
+	U16 " FIRST AT AML OFFSET "
+	dw 0
+aml_msg_err_kind:
+	U16 " CODE="
+	dw 0

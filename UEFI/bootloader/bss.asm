@@ -87,6 +87,19 @@ aml_ti_resolve_count: resd 1
 aml_ti_resolve_i:     resd 1
 aml_ti_resolve_parent: resd 1
 aml_ti_resolve_node:  resd 1
+aml_rec_depth:       resd 1
+aml_rec_idx:         resd 1
+aml_err_count:       resd 1
+aml_rec_pkgdepth:    resd AML_REC_MAX
+aml_rec_scope:       resd AML_REC_MAX
+aml_rec_node:        resd AML_REC_MAX
+aml_first_err_kind:  resb 1
+alignb	8
+aml_rec_resume:      resq 1
+aml_first_err_off:   resq 1
+aml_rec_rsp:         resq AML_REC_MAX
+aml_rec_end:         resq AML_REC_MAX
+aml_rec_obj:         resq AML_REC_MAX
 aml_dump_done:       resb 1
 alignb	4
 

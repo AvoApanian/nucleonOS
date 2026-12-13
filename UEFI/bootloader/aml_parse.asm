@@ -1,3 +1,6 @@
+AML_REC_MAX equ 80
+AML_ERR_MAX equ 4096
+
 aml_dump:
 	mov	r14, rbx
 	mov	rax, r15
@@ -11,6 +14,8 @@ aml_dump:
 	mov	dword [aml_ti_depth], 0
 	mov	dword [aml_ti_call_depth], 0
 	mov	byte [aml_error], 0
+	mov	dword [aml_rec_depth], 0
+	mov	dword [aml_err_count], 0
 
 	lea	rdx, [amlParseStart]
 	call	print_str
@@ -28,6 +33,28 @@ aml_dump:
 
 	lea	rdx, [amlParseDone]
 	call	print_str
+
+	cmp	dword [aml_err_count], 0
+	je	aml_dump_noerrs
+	lea	rdx, [aml_msg_err_summary]
+	call	print_str
+	mov	edx, [aml_err_count]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_err_first]
+	call	print_str
+	mov	rdx, [aml_first_err_off]
+	sub	rdx, [aml_table_start]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_err_kind]
+	call	print_str
+	movzx	edx, byte [aml_first_err_kind]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [newline]
+	call	print_str
+aml_dump_noerrs:
 
 	call	aml_check_redraw_force
 
@@ -228,9 +255,32 @@ aml_skip_pkg_object:
 	ret
 
 aml_term_list_parse:
+	mov	eax, [aml_rec_depth]
+	cmp	eax, AML_REC_MAX
+	jae	aml_error_recursion
+	lea	r10, [aml_rec_rsp]
+	mov	[r10 + rax*8], rsp
+	lea	r10, [aml_rec_end]
+	mov	[r10 + rax*8], r15
+	mov	edx, [aml_pkg_depth]
+	lea	r10, [aml_rec_pkgdepth]
+	mov	[r10 + rax*4], edx
+	mov	edx, [aml_scope_depth]
+	lea	r10, [aml_rec_scope]
+	mov	[r10 + rax*4], edx
+	mov	edx, [aml_current_node]
+	lea	r10, [aml_rec_node]
+	mov	[r10 + rax*4], edx
+	inc	eax
+	mov	[aml_rec_depth], eax
+
 aml_tlp_loop:
 	cmp	r14, r15
 	jae	aml_tlp_done
+
+	mov	eax, [aml_rec_depth]
+	lea	r10, [aml_rec_obj]
+	mov	[r10 + rax*8 - 8], r14
 
 	push	r15
 	mov	eax, [aml_pkg_depth]
@@ -259,7 +309,101 @@ aml_tlp_loop:
 
 aml_tlp_done:
 	call	aml_check_redraw
+	dec	dword [aml_rec_depth]
 	ret
+
+aml_recover:
+	mov	eax, [aml_rec_depth]
+	test	eax, eax
+	jz	aml_recover_abort
+	mov	ecx, [aml_err_count]
+	cmp	ecx, AML_ERR_MAX
+	jae	aml_recover_abort
+	test	ecx, ecx
+	jnz	aml_rec_notfirst
+	mov	rdx, [aml_error_offset]
+	mov	[aml_first_err_off], rdx
+	mov	dl, [aml_error_kind]
+	mov	[aml_first_err_kind], dl
+aml_rec_notfirst:
+	inc	dword [aml_err_count]
+
+	dec	eax
+	mov	[aml_rec_idx], eax
+
+	lea	r10, [aml_rec_end]
+	mov	r8, [r10 + rax*8]
+	lea	r10, [aml_rec_pkgdepth]
+	mov	edx, [r10 + rax*4]
+	lea	r10, [aml_rec_obj]
+	mov	rsi, [r10 + rax*8]
+
+	mov	rdi, r8
+	mov	ecx, [aml_pkg_depth]
+	sub	ecx, edx
+	jbe	aml_rec_have_end
+	cmp	ecx, 1
+	jne	aml_rec_deeper
+	mov	rdi, r15
+	jmp	aml_rec_have_end
+aml_rec_deeper:
+	lea	r10, [aml_pkg_stack]
+	lea	eax, [rdx + 1]
+	mov	rdi, [r10 + rax*8]
+aml_rec_have_end:
+	cmp	rdi, rsi
+	jbe	aml_rec_use_encl
+	cmp	rdi, r8
+	jbe	aml_rec_end_ok
+aml_rec_use_encl:
+	mov	rdi, r8
+aml_rec_end_ok:
+	mov	[aml_rec_resume], rdi
+
+	lea	rdx, [aml_msg_rec_kind]
+	call	print_str
+	movzx	edx, byte [aml_error_kind]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [aml_msg_rec_at]
+	call	print_str
+	mov	rdx, [aml_error_offset]
+	sub	rdx, [aml_table_start]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_rec_resume]
+	call	print_str
+	mov	rdx, [aml_rec_resume]
+	sub	rdx, [aml_table_start]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [newline]
+	call	print_str
+
+	mov	eax, [aml_rec_idx]
+	lea	r10, [aml_rec_rsp]
+	mov	rsp, [r10 + rax*8]
+	lea	r10, [aml_rec_end]
+	mov	r15, [r10 + rax*8]
+	lea	r10, [aml_rec_pkgdepth]
+	mov	edx, [r10 + rax*4]
+	mov	[aml_pkg_depth], edx
+	lea	r10, [aml_rec_scope]
+	mov	edx, [r10 + rax*4]
+	mov	[aml_scope_depth], edx
+	lea	r10, [aml_rec_node]
+	mov	edx, [r10 + rax*4]
+	mov	[aml_current_node], edx
+	mov	r14, [aml_rec_resume]
+	mov	byte [aml_error], 0
+	mov	dword [aml_ti_depth], 0
+	mov	dword [aml_ti_call_depth], 0
+	inc	eax
+	mov	[aml_rec_depth], eax
+	jmp	aml_tlp_loop
+
+aml_recover_abort:
+	jmp	enter_ui
 
 aml_parse_one_object:
 %if AML_TRACE_OPCODES
@@ -1099,9 +1243,9 @@ aml_field_reserved:
 	jmp	aml_field_loop
 
 aml_field_access:
-	mov	rcx, 2
+	mov	rcx, 3
 	call	aml_require
-	add	r14, 2
+	add	r14, 3
 
 	lea	rdx, [aml_msg_access]
 	call	print_str
@@ -1109,9 +1253,9 @@ aml_field_access:
 	jmp	aml_field_loop
 
 aml_field_extaccess:
-	mov	rcx, 3
+	mov	rcx, 4
 	call	aml_require
-	add	r14, 3
+	add	r14, 4
 
 	lea	rdx, [aml_msg_access]
 	call	print_str
@@ -1646,18 +1790,18 @@ aml_ti_name:
 	cmp	byte [rax + AN_TYPE], AML_NODE_METHOD
 	jne	aml_ti_name_done
 
-	push	r12
-	movzx	r12d, byte [rax + AN_AUX8]
+	movzx	eax, byte [rax + AN_AUX8]
+	push	rax
 aml_ti_method_args:
-	test	r12d, r12d
-	jz	aml_ti_method_done
+	cmp	dword [rsp], 0
+	je	aml_ti_method_done
 	call	aml_read_termarg_integer
 	cmp	byte [aml_error], 0
 	jne	aml_ti_method_done
-	dec	r12d
+	dec	dword [rsp]
 	jmp	aml_ti_method_args
 aml_ti_method_done:
-	pop	r12
+	pop	rax
 aml_ti_name_done:
 	xor	eax, eax
 	ret
