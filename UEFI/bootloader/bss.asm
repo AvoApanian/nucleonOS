@@ -88,6 +88,14 @@ aml_ti_resolve_i:     resd 1
 aml_ti_resolve_parent: resd 1
 aml_ti_resolve_node:  resd 1
 aml_rec_depth:       resd 1
+aml_field_region:    resd 1
+aml_cur_table:       resd 1
+aml_ssdt_ok:         resd 1
+aml_ssdt_bad:        resd 1
+aml_ssdt_len:        resd 1
+aml_xs_cnt:          resd 1
+aml_first_err_tbl:   resd 1
+aml_alias_src:       resd 1
 aml_rec_idx:         resd 1
 aml_err_count:       resd 1
 aml_rec_pkgdepth:    resd AML_REC_MAX
@@ -96,6 +104,13 @@ aml_rec_node:        resd AML_REC_MAX
 aml_first_err_kind:  resb 1
 alignb	8
 aml_rec_resume:      resq 1
+aml_dsdt_end:        resq 1
+aml_dsdt_size:       resq 1
+aml_first_err_base:  resq 1
+aml_ssdt_ptr:        resq 1
+aml_xs_ptr:          resq 1
+aml_last_pkgstart:   resq 1
+aml_last_pkgend:     resq 1
 aml_first_err_off:   resq 1
 aml_rec_rsp:         resq AML_REC_MAX
 aml_rec_end:         resq AML_REC_MAX

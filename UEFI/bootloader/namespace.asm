@@ -318,6 +318,8 @@ aml_ns_field_unit_fill:
 	mov	[rax + AN_AUX_B], rdx
 	movzx	edx, byte [aml_field_flags]
 	mov	[rax + AN_AUX8], dl
+	mov	edx, [aml_field_region]
+	mov	[rax + AN_VALUE], rdx
 	ret
 
 ; =====================================================================
@@ -478,6 +480,11 @@ aml_print_stop_line:
 	lea	rdx, [aml_msg_error_code]
 	call	print_str
 	movzx	edx, byte [aml_error_kind]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [aml_msg_tbl]
+	call	print_str
+	mov	edx, [aml_cur_table]
 	mov	ecx, 2
 	call	print_hex
 	lea	rdx, [newline]

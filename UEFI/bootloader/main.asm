@@ -192,6 +192,8 @@ xsdt_csum_done:
 	test	al, al
 	jnz	xsdt_invalid
 
+	mov	[acpi_xsdt_ptr], r15
+
 	mov	eax, r11d
 	sub	eax, 36
 	shr	eax, 3
@@ -344,6 +346,8 @@ checksum_done:
 	je	enter_ui
 
 	call	aml_dump
+
+	call	ec_run
 
 	jmp	enter_ui
 
@@ -784,5 +788,6 @@ draw_log_skip:
 %include "aml_parse.asm"
 %include "namespace.asm"
 %include "aml_errors.asm"
+%include "ec.asm"
 %include "data.asm"
 %include "bss.asm"

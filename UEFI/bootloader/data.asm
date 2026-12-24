@@ -385,3 +385,35 @@ aml_msg_err_first:
 aml_msg_err_kind:
 	U16 " CODE="
 	dw 0
+
+aml_msg_fin_end:
+	U16 "AML FINAL: END OFFSET="
+	dw 0
+aml_msg_fin_size:
+	U16 " TABLE SIZE="
+	dw 0
+aml_msg_fin_nodes:
+	U16 " NODES="
+	dw 0
+aml_msg_fin_errs:
+	U16 " ERRORS="
+	dw 0
+
+aml_msg_tbl_dsdt:
+	U16 "AML TABLE: DSDT"
+	dw 13,10,0
+aml_msg_tbl_ssdt:
+	U16 "AML TABLE: SSDT #"
+	dw 0
+aml_msg_tbl_size:
+	U16 " SIZE="
+	dw 0
+aml_msg_tbl:
+	U16 " TABLE="
+	dw 0
+aml_msg_fin_ssdt:
+	U16 " SSDT LOADED="
+	dw 0
+aml_msg_fin_ssdtbad:
+	U16 " SKIPPED="
+	dw 0

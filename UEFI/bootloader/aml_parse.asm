@@ -2,6 +2,105 @@ AML_REC_MAX equ 80
 AML_ERR_MAX equ 4096
 
 aml_dump:
+	mov	dword [aml_rec_depth], 0
+	mov	dword [aml_err_count], 0
+	mov	dword [aml_cur_table], 0
+	mov	dword [aml_ssdt_ok], 0
+	mov	dword [aml_ssdt_bad], 0
+
+	lea	rdx, [amlParseStart]
+	call	print_str
+
+	call	aml_namespace_init
+
+	call	aml_check_redraw
+
+	lea	rdx, [aml_msg_tbl_dsdt]
+	call	print_str
+	call	aml_parse_table
+
+	mov	rdx, r14
+	sub	rdx, [aml_table_start]
+	mov	[aml_dsdt_end], rdx
+	mov	rdx, [aml_table_end]
+	sub	rdx, [aml_table_start]
+	mov	[aml_dsdt_size], rdx
+
+	call	aml_load_ssdts
+
+	lea	rdx, [amlParseDone]
+	call	print_str
+
+	lea	rdx, [aml_msg_fin_end]
+	call	print_str
+	mov	rdx, [aml_dsdt_end]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_fin_size]
+	call	print_str
+	mov	rdx, [aml_dsdt_size]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_fin_ssdt]
+	call	print_str
+	mov	edx, [aml_ssdt_ok]
+	mov	ecx, 4
+	call	print_hex
+	lea	rdx, [aml_msg_fin_ssdtbad]
+	call	print_str
+	mov	edx, [aml_ssdt_bad]
+	mov	ecx, 4
+	call	print_hex
+	lea	rdx, [aml_msg_fin_nodes]
+	call	print_str
+	mov	edx, [aml_node_count]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_fin_errs]
+	call	print_str
+	mov	edx, [aml_err_count]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [newline]
+	call	print_str
+
+	cmp	dword [aml_err_count], 0
+	je	aml_dump_noerrs
+	lea	rdx, [aml_msg_err_summary]
+	call	print_str
+	mov	edx, [aml_err_count]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_err_first]
+	call	print_str
+	mov	rdx, [aml_first_err_off]
+	sub	rdx, [aml_first_err_base]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [aml_msg_tbl]
+	call	print_str
+	mov	edx, [aml_first_err_tbl]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [aml_msg_err_kind]
+	call	print_str
+	movzx	edx, byte [aml_first_err_kind]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [newline]
+	call	print_str
+aml_dump_noerrs:
+
+	call	aml_check_redraw_force
+
+	call	aml_namespace_dump
+
+	call	aml_check_redraw
+
+	ret
+
+; entree : rbx = debut AML, r15 = longueur. Ne reinitialise PAS le namespace.
+aml_parse_table:
 	mov	r14, rbx
 	mov	rax, r15
 	add	rax, rbx
@@ -15,53 +114,81 @@ aml_dump:
 	mov	dword [aml_ti_call_depth], 0
 	mov	byte [aml_error], 0
 	mov	dword [aml_rec_depth], 0
-	mov	dword [aml_err_count], 0
-
-	lea	rdx, [amlParseStart]
-	call	print_str
-
-	call	aml_namespace_init            ; NEW : cree ROOT, affiche "NODE: ROOT \"
-
-	call	aml_check_redraw
 
 	call	aml_term_list_parse
 
-	cmp	dword [aml_scope_depth], 0    ; NEW : la pile de scopes doit etre equilibree
+	cmp	dword [aml_scope_depth], 0
 	jne	aml_error_desync
-	cmp	dword [aml_current_node], 0   ; NEW : on doit etre revenu a ROOT
+	cmp	dword [aml_current_node], 0
 	jne	aml_error_desync
+	ret
 
-	lea	rdx, [amlParseDone]
+; charge chaque SSDT de la XSDT dans le meme namespace que la DSDT
+aml_load_ssdts:
+	mov	rsi, [acpi_xsdt_ptr]
+	test	rsi, rsi
+	jz	aml_ls_done
+	mov	ecx, [rsi + 4]
+	sub	ecx, 36
+	jbe	aml_ls_done
+	shr	ecx, 3
+	lea	rdi, [rsi + 36]
+aml_ls_loop:
+	test	ecx, ecx
+	jz	aml_ls_done
+	mov	[aml_xs_cnt], ecx
+	mov	[aml_xs_ptr], rdi
+	mov	rax, [rdi]
+	test	rax, rax
+	jz	aml_ls_next
+	cmp	dword [rax], 0x54445353
+	jne	aml_ls_next
+	mov	edx, [rax + 4]
+	cmp	edx, 36
+	jbe	aml_ls_bad
+	cmp	edx, 0x00800000
+	ja	aml_ls_bad
+	mov	r8, rax
+	mov	r9d, edx
+	xor	ecx, ecx
+aml_ls_sum:
+	add	cl, [r8]
+	inc	r8
+	dec	r9d
+	jnz	aml_ls_sum
+	test	cl, cl
+	jnz	aml_ls_bad
+	mov	[aml_ssdt_ptr], rax
+	mov	[aml_ssdt_len], edx
+	inc	dword [aml_cur_table]
+	inc	dword [aml_ssdt_ok]
+	lea	rdx, [aml_msg_tbl_ssdt]
 	call	print_str
-
-	cmp	dword [aml_err_count], 0
-	je	aml_dump_noerrs
-	lea	rdx, [aml_msg_err_summary]
-	call	print_str
-	mov	edx, [aml_err_count]
-	mov	ecx, 8
-	call	print_hex
-	lea	rdx, [aml_msg_err_first]
-	call	print_str
-	mov	rdx, [aml_first_err_off]
-	sub	rdx, [aml_table_start]
-	mov	ecx, 8
-	call	print_hex
-	lea	rdx, [aml_msg_err_kind]
-	call	print_str
-	movzx	edx, byte [aml_first_err_kind]
+	mov	edx, [aml_cur_table]
 	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [aml_msg_tbl_size]
+	call	print_str
+	mov	edx, [aml_ssdt_len]
+	mov	ecx, 8
 	call	print_hex
 	lea	rdx, [newline]
 	call	print_str
-aml_dump_noerrs:
-
-	call	aml_check_redraw_force
-
-	call	aml_namespace_dump            ; NEW : affiche l'arbre
-
-	call	aml_check_redraw              ; NEW
-
+	mov	rbx, [aml_ssdt_ptr]
+	add	rbx, 36
+	mov	r15d, [aml_ssdt_len]
+	sub	r15d, 36
+	call	aml_parse_table
+	jmp	aml_ls_next
+aml_ls_bad:
+	inc	dword [aml_ssdt_bad]
+aml_ls_next:
+	mov	rdi, [aml_xs_ptr]
+	add	rdi, 8
+	mov	ecx, [aml_xs_cnt]
+	dec	ecx
+	jmp	aml_ls_loop
+aml_ls_done:
 	ret
 
 aml_check_redraw_force:                ; NEW : redessine a coup sur
@@ -323,6 +450,10 @@ aml_recover:
 	jnz	aml_rec_notfirst
 	mov	rdx, [aml_error_offset]
 	mov	[aml_first_err_off], rdx
+	mov	rdx, [aml_table_start]
+	mov	[aml_first_err_base], rdx
+	mov	edx, [aml_cur_table]
+	mov	[aml_first_err_tbl], edx
 	mov	dl, [aml_error_kind]
 	mov	[aml_first_err_kind], dl
 aml_rec_notfirst:
@@ -712,18 +843,23 @@ aml_do_alias:
 	lea	rdx, [aml_msg_alias]
 	call	print_str
 
-	call	aml_name_string_read          ; source
+	call	aml_name_string_read
+	call	aml_ti_resolve_name
+	mov	[aml_alias_src], eax
 
 	lea	rdx, [newline]
 	call	print_str
 
-	call	aml_name_string_read          ; nouveau nom => c'est lui qu'on definit
+	call	aml_name_string_read
 
 	lea	rdx, [newline]
 	call	print_str
 
-	mov	ecx, AML_NODE_ALIAS           ; NEW
-	call	aml_ns_define_log             ; NEW
+	mov	ecx, AML_NODE_ALIAS
+	call	aml_ns_define_log
+	call	aml_ns_node_addr
+	mov	edx, [aml_alias_src]
+	mov	[rax + AN_VALUE], rdx
 
 	ret
 
@@ -801,6 +937,13 @@ aml_do_name:
 	mov	[rax + AN_VKIND], dl
 	mov	rdx, [aml_last_value]
 	mov	[rax + AN_VALUE], rdx
+	cmp	byte [aml_last_vkind], AML_VK_BUFFER
+	jne	aml_dn_nobuf
+	mov	rdx, [aml_last_pkgstart]
+	mov	[rax + AN_AUX_A], rdx
+	mov	rdx, [aml_last_pkgend]
+	mov	[rax + AN_AUX_B], rdx
+aml_dn_nobuf:
 	; ---- fin NEW ----
 
 	lea	rdx, [newline]
@@ -855,6 +998,7 @@ aml_dro_truncated:
 
 aml_dro_skip_pkg:
 	inc	r14
+	mov	[aml_last_pkgstart], r14
 
 	mov	dl, AML_VK_BUFFER                      ; NEW (al = opcode, inchange)
 	cmp	al, 0x12
@@ -871,6 +1015,7 @@ aml_dro_k2:
 	call	print_str
 
 	call	aml_skip_pkg_object
+	mov	[aml_last_pkgend], r14
 	ret
 
 aml_dro_string:
@@ -1097,6 +1242,8 @@ aml_do_field:
 	call	print_str
 
 	call	aml_name_string_read
+	call	aml_ti_resolve_name
+	mov	[aml_field_region], eax
 
 	lea	rdx, [newline]
 	call	print_str
@@ -1123,6 +1270,7 @@ aml_do_field:
 
 aml_do_indexfield:
 	call	aml_enter_package
+	mov	dword [aml_field_region], AML_NODE_NONE
 
 	lea	rdx, [aml_msg_indexfield]
 	call	print_str
@@ -1159,6 +1307,7 @@ aml_do_indexfield:
 
 aml_do_bankfield:
 	call	aml_enter_package
+	mov	dword [aml_field_region], AML_NODE_NONE
 
 	lea	rdx, [aml_msg_bankfield]
 	call	print_str
@@ -1787,6 +1936,13 @@ aml_ti_name:
 	cmp	eax, AML_NODE_NONE
 	je	aml_ti_name_done
 	call	aml_ns_node_addr
+	cmp	byte [rax + AN_TYPE], AML_NODE_ALIAS
+	jne	aml_ti_noalias
+	mov	eax, [rax + AN_VALUE]
+	cmp	eax, AML_NODE_NONE
+	je	aml_ti_name_done
+	call	aml_ns_node_addr
+aml_ti_noalias:
 	cmp	byte [rax + AN_TYPE], AML_NODE_METHOD
 	jne	aml_ti_name_done
 
