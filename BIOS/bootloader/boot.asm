@@ -10,11 +10,19 @@ start:
 	xor ax, ax
 	mov ds, ax
 	mov es, ax
+	mov ss, ax
+	mov sp, 0x7C00
+	cld
 
 	mov [bootDrive], dl
 
 	call loadStage2
 	call loadKernel
+
+	in al, 0x92
+	or al, 2
+	and al, 0xFE
+	out 0x92, al
 
 	lgdt [gdtDescriptor]
 

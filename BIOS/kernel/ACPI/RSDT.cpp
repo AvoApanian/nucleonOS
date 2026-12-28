@@ -1,6 +1,7 @@
 #include "../types.hpp"
 #include "../../driver/vga/vga.hpp"
 #include "RSDT.hpp"
+#include "FADT.hpp"
 
 static uint32_t getTableSignature(const ACPISDTHeader* table)
 {
@@ -93,6 +94,11 @@ ACPISDTHeader* getRSDT(uint32_t address)
         if(validateSDTChecksum(table))
         {
             vga("TABLE CHECKSUM VALID", 0x0A, 1);
+
+            if(getTableSignature(table) == 0x50434146) // "FACP"
+            {
+                getFADT(tableAddress);
+            }
         }
         else
         {

@@ -2,6 +2,7 @@
 
 #include "../../kernel/types.hpp"
 #include "../vga/vga.hpp"
+#include "../../kernel/ACPI/POWER.hpp"
 
 #define PS2_DATA_PORT 0x60
 #define PS2_STATUS_PORT 0x64
@@ -13,6 +14,7 @@
 
 #define SCANCODE_W 0x11
 #define SCANCODE_S 0x1F
+#define SCANCODE_P 0x19
 
 static inline uint8_t inb(
 	uint16_t port
@@ -63,6 +65,12 @@ static void keyboardHandleScancode(
 		case SCANCODE_S:
 
 			vgaScrollView(1);
+
+			break;
+
+		case SCANCODE_P:
+
+			acpiShutdown();
 
 			break;
 
