@@ -349,6 +349,9 @@ checksum_done:
 
 	call	ec_run
 
+	mov	rcx, r12
+	call	mm_run
+
 	jmp	enter_ui
 
 next_entry:
@@ -789,5 +792,6 @@ draw_log_skip:
 %include "namespace.asm"
 %include "aml_errors.asm"
 %include "ec.asm"
+%include "memmap.asm"
 %include "data.asm"
 %include "bss.asm"

@@ -282,7 +282,12 @@ ec_reg_scan:
 	cmp	byte [rax + AN_TYPE], AML_NODE_OPREGION
 	jne	ec_reg_next
 	cmp	byte [rax + AN_AUX8], 3
+	je	ec_reg_take
+	; region de n'importe quel espace, mais declaree directement sous le device EC
+	mov	edx, [rax + AN_PARENT]
+	cmp	edx, [ec_dev]
 	jne	ec_reg_next
+ec_reg_take:
 	mov	rdx, [rax + AN_AUX_A]
 	mov	[ec_reg_off], rdx
 	PS	ec_msg_region
@@ -295,6 +300,12 @@ ec_reg_scan:
 	mov	eax, [ec_i]
 	call	aml_ns_node_addr
 	PH	[rax + AN_AUX_B], 8
+	PS	ec_msg_space
+	mov	eax, [ec_i]
+	call	aml_ns_node_addr
+	movzx	edx, byte [rax + AN_AUX8]
+	mov	ecx, 2
+	call	print_hex
 	PS	newline
 	mov	dword [ec_j], 0
 ec_fld_scan:
@@ -697,7 +708,9 @@ ec_msg_cmdp:     U16 " CMD="
 	dw 0
 ec_msg_no_crs:   U16 "EC: NO STATIC _CRS I/O PORTS FOUND"
 	dw 13,10,0
-ec_msg_build:    U16 "EC BUILD 20261228-B (STORE+CREATEFIELD+CRS-METHOD) NODES="
+ec_msg_space:    U16 " SPACE="
+	dw 0
+ec_msg_build:    U16 "EC BUILD 20261229-D (+UEFI MEMMAP REPORT) NODES="
 	dw 0
 ec_msg_berr:     U16 " ERRORS="
 	dw 0
