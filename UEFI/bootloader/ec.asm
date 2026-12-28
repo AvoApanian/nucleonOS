@@ -25,6 +25,15 @@ ec_run:
 
 ec_report:
 	PS	ec_msg_hdr
+	PS	ec_msg_build
+	mov	edx, [aml_node_count]
+	mov	ecx, 8
+	call	print_hex
+	PS	ec_msg_berr
+	mov	edx, [aml_err_count]
+	mov	ecx, 8
+	call	print_hex
+	PS	newline
 	mov	word [ec_port_data], 0
 	mov	word [ec_port_cmd], 0
 	mov	dword [ec_io_count], 0
@@ -87,12 +96,39 @@ ec_crs_for_dev:
 	cmp	eax, AML_NODE_NONE
 	je	ec_crs_none
 	call	aml_ns_node_addr
+	cmp	byte [rax + AN_TYPE], AML_NODE_METHOD
+	je	ec_crs_method
 	cmp	byte [rax + AN_VKIND], AML_VK_BUFFER
 	jne	ec_crs_none
 	mov	rsi, [rax + AN_AUX_A]
 	mov	rdi, [rax + AN_AUX_B]
 	call	ec_parse_resources
 	ret
+
+; _CRS declare comme Method : on ne l'execute pas. On cherche dans son corps
+; (borne [AN_AUX_A, AN_AUX_B)) le motif statique  Name(xxxx, Buffer(...)) :
+;     08 n n n n 11 <pkglen> <size> <descripteurs...>
+; puis on decode les descripteurs. Lecture seule, aucune execution AML.
+ec_crs_method:
+	mov	rsi, [rax + AN_AUX_A]
+	mov	rdi, [rax + AN_AUX_B]
+ec_crs_m_scan:
+	lea	rdx, [rsi + 6]
+	cmp	rdx, rdi
+	jae	ec_crs_none
+	cmp	byte [rsi], 0x08
+	jne	ec_crs_m_next
+	cmp	byte [rsi + 5], 0x11
+	jne	ec_crs_m_next
+	lea	rsi, [rsi + 6]
+	push	rdi
+	call	ec_parse_resources
+	pop	rdi
+	PS	ec_msg_crs_meth
+	ret
+ec_crs_m_next:
+	inc	rsi
+	jmp	ec_crs_m_scan
 ec_crs_none:
 	PS	ec_msg_crs_dyn
 	ret
@@ -660,6 +696,12 @@ ec_msg_crs:      U16 "EC PORTS FROM _CRS: DATA="
 ec_msg_cmdp:     U16 " CMD="
 	dw 0
 ec_msg_no_crs:   U16 "EC: NO STATIC _CRS I/O PORTS FOUND"
+	dw 13,10,0
+ec_msg_build:    U16 "EC BUILD 20261228-B (STORE+CREATEFIELD+CRS-METHOD) NODES="
+	dw 0
+ec_msg_berr:     U16 " ERRORS="
+	dw 0
+ec_msg_crs_meth: U16 "EC: _CRS IS A METHOD - STATIC BUFFER READ (NOT EXECUTED)"
 	dw 13,10,0
 ec_msg_crs_dyn:  U16 "EC: _CRS MISSING OR NOT A STATIC BUFFER"
 	dw 13,10,0

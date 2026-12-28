@@ -642,6 +642,19 @@ aml_dbg_trace_skip:
 	cmp	al, AML_BREAK_OP
 	je	aml_do_break
 
+	cmp	al, 0x70
+	je	aml_do_store
+
+	; CreateBitField 8D / CreateByteField 8C / CreateWordField 8B /
+	; CreateDWordField 8A / CreateQWordField 8F
+	cmp	al, 0x8A
+	jb	aml_nocf
+	cmp	al, 0x8D
+	jbe	aml_do_createfield
+	cmp	al, 0x8F
+	je	aml_do_createfield
+aml_nocf:
+
 	; ---- NEW : constantes isolees (Zero/One/Ones) entre deux declarations.
 	;      Observe sur le vrai DSDT ASUS : octet 0x01 entre deux External.
 	cmp	al, 0x00
@@ -1575,6 +1588,33 @@ aml_do_return:
 	ret
 
 aml_return_none:
+	lea	rdx, [newline]
+	call	print_str
+	ret
+
+; Store (source TermArg, destination SuperName) au niveau d'un scope.
+; Observe dans le DSDT ASUS : Scope (\_SB.PC00.I2C0) { Name.. Name.. Store (SDS0, I2CN) ... }
+; On ne l'execute pas : on consomme les deux operandes pour garder le fil du scope.
+aml_do_store:
+	lea	rdx, [aml_msg_store]
+	call	print_str
+	call	aml_read_termarg_integer
+	cmp	byte [aml_error], 0
+	jne	aml_unsupported_dataobject
+	call	aml_skip_target
+	lea	rdx, [newline]
+	call	print_str
+	ret
+
+; CreateXField (SourceBuff, Index, Name) : operandes consommes, nom non cree.
+aml_do_createfield:
+	lea	rdx, [aml_msg_createfield]
+	call	print_str
+	call	aml_skip_target               ; SourceBuff (nom / Local / Arg)
+	call	aml_read_termarg_integer      ; ByteIndex / BitIndex
+	cmp	byte [aml_error], 0
+	jne	aml_unsupported_dataobject
+	call	aml_skip_namestring           ; nom du champ
 	lea	rdx, [newline]
 	call	print_str
 	ret

@@ -150,6 +150,12 @@ aml_msg_while:
 aml_msg_noop:
 	dw	'N','O','O','P',13,10,0
 
+aml_msg_createfield:
+	U16 "CREATEFIELD (SKIPPED)"
+	dw 0
+aml_msg_store:
+	U16 "STORE (SKIPPED)"
+	dw 0
 aml_msg_return:
 	dw	'R','E','T','U','R','N',':',' ',0
 
