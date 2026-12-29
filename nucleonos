@@ -1,0 +1,111 @@
+#!/bin/bash
+
+set -e
+
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+
+IMAGE_NAME="nucleonos-dev"
+
+ensure_image() {
+	docker build -t "$IMAGE_NAME" "$ROOT"
+}
+
+container_make() {
+	docker run --rm \
+		--user "$(id -u):$(id -g)" \
+		-v "$ROOT:/src" \
+		-w /src \
+		"$IMAGE_NAME" \
+		make "$@"
+}
+
+case "$1" in
+	build)
+		ensure_image
+
+		case "$2" in
+			bios)
+				container_make bios
+				;;
+			uefi)
+				container_make uefi
+				;;
+			*)
+				echo "Usage: ./nucleonos build bios|uefi"
+				exit 1
+				;;
+		esac
+		;;
+
+	run)
+		ensure_image
+
+		case "$2" in
+			bios|uefi)
+				echo
+				echo "QEMU sera accessible dans ton navigateur :"
+				echo "http://localhost:6080/vnc.html"
+				echo
+				docker run --rm -it \
+					-p 6080:6080 \
+					--user "$(id -u):$(id -g)" \
+					-v "$ROOT:/src" \
+					-w /src \
+					"$IMAGE_NAME" \
+					bash -c '
+						run-vnc "$1" &
+						QEMU_PID=$!
+						novnc_proxy --vnc localhost:5901 --listen 6080
+						wait "$QEMU_PID"
+					' bash "$2"
+				;;
+			*)
+				echo "Usage: ./nucleonos run bios|uefi"
+				exit 1
+				;;
+		esac
+		;;
+
+	usb-list)
+		lsblk
+		;;
+
+	usb-write)
+		ensure_image
+
+		if [ -z "$2" ] || [ -z "$3" ]; then
+			echo "Usage: sudo ./nucleonos usb-write /dev/sdX bios|uefi"
+			exit 1
+		fi
+
+		case "$3" in
+			bios)
+				container_make bios
+				sudo ./usb.sh "$2" BIOS
+				;;
+			uefi)
+				container_make uefi runable/UEFIRun/esp.img
+				sudo ./usb.sh "$2" UEFI
+				;;
+			*)
+				echo "Mode invalide : bios|uefi"
+				exit 1
+				;;
+		esac
+		;;
+
+	*)
+		echo "NucleonOS Docker CLI"
+		echo
+		echo "Usage:"
+		echo "  ./nucleonos build bios"
+		echo "  ./nucleonos build uefi"
+		echo "  ./nucleonos run bios"
+		echo "  ./nucleonos run uefi"
+		echo "  ./nucleonos usb-list"
+		echo "  sudo ./nucleonos usb-write /dev/sdX bios"
+		echo "  sudo ./nucleonos usb-write /dev/sdX uefi"
+		exit 1
+		;;
+esac

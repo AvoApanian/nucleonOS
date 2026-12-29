@@ -1,0 +1,10 @@
+# Git recovery backups
+.git.backup/
+.git.corrupted/
+
+# Generated build files
+/BIOS/build/
+/runable/
+
+# Logs
+*.log
