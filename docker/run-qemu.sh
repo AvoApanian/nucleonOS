@@ -29,7 +29,7 @@ case "$MODE" in
 			-drive file=runable/UEFIRun/esp.img,format=raw,if=ide \
 			-boot menu=off \
 			-vga std \
-			-display sdl
+			-display gtk
 		;;
 
 	*)
