@@ -16,54 +16,78 @@ container_make() {
 		--user "$(id -u):$(id -g)" \
 		-v "$ROOT:/src" \
 		-w /src \
+		"$IMAGE_NAME" make "$@"
+}
+
+run_native() {
+	ensure_image
+
+	if [ -z "$DISPLAY" ]; then
+		echo "Erreur : DISPLAY n'est pas défini."
+		exit 1
+	fi
+
+	ARGS=(
+		--rm -it
+		--user "$(id -u):$(id -g)"
+		-v "$ROOT:/src"
+		-w /src
+		-e DISPLAY="$DISPLAY"
+		-v /tmp/.X11-unix:/tmp/.X11-unix
+	)
+
+	if [ -n "$XAUTHORITY" ] && [ -f "$XAUTHORITY" ]; then
+		ARGS+=(-e XAUTHORITY="$XAUTHORITY" -v "$XAUTHORITY:$XAUTHORITY:ro")
+	fi
+
+	docker run "${ARGS[@]}" "$IMAGE_NAME" run-qemu "$1"
+}
+
+run_browser() {
+	ensure_image
+
+	echo
+	echo "Ouvre Firefox sur :"
+	echo "http://localhost:6080/vnc.html?host=localhost&port=6080&autoconnect=true"
+	echo
+
+	docker run --rm -it \
+		-p 6080:6080 \
+		--user "$(id -u):$(id -g)" \
+		-v "$ROOT:/src" \
+		-w /src \
 		"$IMAGE_NAME" \
-		make "$@"
+		bash -c '
+			run-vnc "$1" &
+			QEMU_PID=$!
+            novnc_proxy --vnc localhost:5901 --listen 6080 >/dev/null 2>&1 &
+			PROXY_PID=$!
+			trap "kill $QEMU_PID $PROXY_PID 2>/dev/null || true" EXIT
+			wait "$QEMU_PID"
+		' bash "$1"
 }
 
 case "$1" in
 	build)
 		ensure_image
-
 		case "$2" in
-			bios)
-				container_make bios
-				;;
-			uefi)
-				container_make uefi
-				;;
-			*)
-				echo "Usage: ./nucleonos build bios|uefi"
-				exit 1
-				;;
+			bios) container_make bios ;;
+			uefi) container_make uefi ;;
+			*) echo "Usage: ./nucleonos build bios|uefi"; exit 1 ;;
 		esac
 		;;
 
 	run)
-		ensure_image
-
 		case "$2" in
-			bios|uefi)
-				echo
-				echo "QEMU sera accessible dans ton navigateur :"
-				echo "http://localhost:6080/vnc.html"
-				echo
-				docker run --rm -it \
-					-p 6080:6080 \
-					--user "$(id -u):$(id -g)" \
-					-v "$ROOT:/src" \
-					-w /src \
-					"$IMAGE_NAME" \
-					bash -c '
-						run-vnc "$1" &
-						QEMU_PID=$!
-						novnc_proxy --vnc localhost:5901 --listen 6080
-						wait "$QEMU_PID"
-					' bash "$2"
-				;;
-			*)
-				echo "Usage: ./nucleonos run bios|uefi"
-				exit 1
-				;;
+			bios|uefi) run_native "$2" ;;
+			*) echo "Usage: ./nucleonos run bios|uefi"; exit 1 ;;
+		esac
+		;;
+
+	run-browser)
+		case "$2" in
+			bios|uefi) run_browser "$2" ;;
+			*) echo "Usage: ./nucleonos run-browser bios|uefi"; exit 1 ;;
 		esac
 		;;
 
@@ -99,13 +123,11 @@ case "$1" in
 		echo "NucleonOS Docker CLI"
 		echo
 		echo "Usage:"
-		echo "  ./nucleonos build bios"
-		echo "  ./nucleonos build uefi"
-		echo "  ./nucleonos run bios"
-		echo "  ./nucleonos run uefi"
+		echo "  ./nucleonos build bios|uefi"
+		echo "  ./nucleonos run bios|uefi"
+		echo "  ./nucleonos run-browser bios|uefi"
 		echo "  ./nucleonos usb-list"
-		echo "  sudo ./nucleonos usb-write /dev/sdX bios"
-		echo "  sudo ./nucleonos usb-write /dev/sdX uefi"
+		echo "  sudo ./nucleonos usb-write /dev/sdX bios|uefi"
 		exit 1
 		;;
 esac

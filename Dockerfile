@@ -23,8 +23,11 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /src
 
+RUN ln -s /usr/share/novnc/utils/novnc_proxy /usr/local/bin/novnc_proxy
+
+COPY docker/run-qemu.sh /usr/local/bin/run-qemu
 COPY docker/run-vnc.sh /usr/local/bin/run-vnc
 
-RUN chmod +x /usr/local/bin/run-vnc
+RUN chmod +x /usr/local/bin/run-vnc /usr/local/bin/run-qemu
 
 CMD ["bash"]

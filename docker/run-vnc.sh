@@ -1,23 +1,16 @@
 #!/bin/bash
-
 set -e
 
 MODE="$1"
-
-if [ -z "$MODE" ]; then
-	echo "Usage: run-vnc bios|uefi"
-	exit 1
-fi
 
 case "$MODE" in
 	bios)
 		echo "[BUILD] NucleonOS BIOS"
 		make bios
 
-		IMAGE="runable/BIOSRun/os.img"
-
-		qemu-system-x86_64 \
-			-drive file="$IMAGE",format=raw \
+		exec qemu-system-x86_64 \
+			-drive file=runable/BIOSRun/os.img,format=raw \
+			-vga std \
 			-display vnc=0.0.0.0:1
 		;;
 
@@ -25,33 +18,25 @@ case "$MODE" in
 		echo "[BUILD] NucleonOS UEFI"
 		make uefi runable/UEFIRun/esp.img
 
-		OVMF_CODE="$(find /usr/share/OVMF /usr/share/edk2 \
-			-type f -name 'OVMF_CODE*.fd' 2>/dev/null | head -n1)"
-
-		OVMF_VARS_TEMPLATE="$(find /usr/share/OVMF /usr/share/edk2 \
-			-type f -name 'OVMF_VARS*.fd' 2>/dev/null | head -n1)"
-
-		if [ -z "$OVMF_CODE" ] || [ -z "$OVMF_VARS_TEMPLATE" ]; then
-			echo "Erreur : OVMF introuvable."
-			exit 1
-		fi
-
+		OVMF_CODE="/usr/share/OVMF/OVMF_CODE_4M.fd"
+		OVMF_VARS_TEMPLATE="/usr/share/OVMF/OVMF_VARS_4M.fd"
 		OVMF_VARS="runable/UEFIRun/OVMF_VARS.fd"
 
-		if [ ! -f "$OVMF_VARS" ]; then
-			cp "$OVMF_VARS_TEMPLATE" "$OVMF_VARS"
-		fi
+		rm -f "$OVMF_VARS"
+		cp "$OVMF_VARS_TEMPLATE" "$OVMF_VARS"
 
-		qemu-system-x86_64 \
-			-drive format=raw,file=runable/UEFIRun/esp.img \
+		exec qemu-system-x86_64 \
+			-machine pc \
 			-drive if=pflash,format=raw,readonly=on,file="$OVMF_CODE" \
 			-drive if=pflash,format=raw,file="$OVMF_VARS" \
+			-drive file=runable/UEFIRun/esp.img,format=raw,if=ide \
 			-boot menu=off \
+			-vga std \
 			-display vnc=0.0.0.0:1
 		;;
 
 	*)
-		echo "Mode invalide : $MODE"
+		echo "Usage: run-vnc bios|uefi"
 		exit 1
 		;;
 esac
