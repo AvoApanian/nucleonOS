@@ -359,7 +359,6 @@ FADT* getFADT(uint32_t address)
 
     vga("FADT: DSDT LOAD SUCCESS", 0x0A, 1);
     acpiPowerInit(fadt, dsdt);
-    amlParseDSDT(dsdt);
 
     return fadt;
 }

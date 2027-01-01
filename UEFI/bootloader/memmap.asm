@@ -81,6 +81,7 @@ mm_run_fail:
 	lea	rdx, [mm_msg_fail]
 	call	print_str
 mm_run_out:
+	call	err_recap
 	add	rsp, 0x40
 	pop	rdi
 	pop	rsi
@@ -275,7 +276,98 @@ mm_hi_next:
 mm_hi_done:
 	ret
 
+; ---------------------------------------------------------------------
+; err_recap : rappel des erreurs AML recuperees (journal aml_errlog)
+; Pour chaque entree : table, code, offset AML et 8 octets au point d'erreur.
+; ---------------------------------------------------------------------
+err_recap:
+	mov	eax, [aml_err_count]
+	test	eax, eax
+	jz	err_rc_ret
+	lea	rdx, [er_msg_hdr]
+	call	print_str
+	mov	edx, [aml_err_count]
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [newline]
+	call	print_str
+	mov	dword [er_i], 0
+err_rc_loop:
+	mov	eax, [er_i]
+	cmp	eax, 32
+	jae	err_rc_ret
+	cmp	eax, [aml_err_count]
+	jae	err_rc_ret
+	shl	rax, 5
+	lea	rsi, [aml_errlog]
+	add	rsi, rax
+	mov	[er_ptr], rsi
+	lea	rdx, [er_msg_tbl]
+	call	print_str
+	mov	rsi, [er_ptr]
+	mov	edx, [rsi + 16]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [er_msg_code]
+	call	print_str
+	mov	rsi, [er_ptr]
+	mov	edx, [rsi + 20]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [er_msg_off]
+	call	print_str
+	mov	rsi, [er_ptr]
+	mov	rdx, [rsi]                    ; adresse absolue de l'erreur
+	sub	rdx, [rsi + 8]                ; - debut de table = offset AML
+	mov	ecx, 8
+	call	print_hex
+	lea	rdx, [er_msg_in]
+	call	print_str
+	mov	rsi, [er_ptr]
+	mov	eax, [rsi + 24]
+	call	aml_ns_build_path
+	lea	rdx, [aml_path_buf]
+	call	print_str
+	lea	rdx, [er_msg_bytes]
+	call	print_str
+	mov	rsi, [er_ptr]
+	mov	rax, [rsi]
+	mov	[er_byte], rax
+	mov	dword [er_k], 0
+err_rc_bytes:
+	cmp	dword [er_k], 8
+	jae	err_rc_nl
+	mov	rax, [er_byte]
+	movzx	edx, byte [rax]
+	mov	ecx, 2
+	call	print_hex
+	lea	rdx, [er_msg_sp]
+	call	print_str
+	inc	qword [er_byte]
+	inc	dword [er_k]
+	jmp	err_rc_bytes
+err_rc_nl:
+	lea	rdx, [newline]
+	call	print_str
+	inc	dword [er_i]
+	jmp	err_rc_loop
+err_rc_ret:
+	ret
+
 section .data
+er_msg_hdr:    U16 "AML ERROR RECAP: COUNT="
+	dw 0
+er_msg_tbl:    U16 "  TABLE="
+	dw 0
+er_msg_code:   U16 " CODE="
+	dw 0
+er_msg_off:    U16 " AML OFFSET="
+	dw 0
+er_msg_in:     U16 " IN "
+	dw 0
+er_msg_bytes:  U16 " BYTES:"
+	dw 0
+er_msg_sp:     dw ' ',0
 mm_msg_hdr:    U16 "UEFI MEMORY MAP (GetMemoryMap, READ-ONLY, NO MMIO READ)"
 	dw 13,10,0
 mm_msg_status: U16 "  STATUS="
@@ -333,3 +425,9 @@ mm_q_len:   resq 1
 mm_ver:     resd 1
 mm_hit:     resd 1
 mm_n:       resd 1
+er_i:       resd 1
+er_k:       resd 1
+er_ptr:     resq 1
+er_byte:    resq 1
+	alignb 16
+aml_errlog: resb 32*32

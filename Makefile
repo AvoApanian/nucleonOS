@@ -1,6 +1,6 @@
 BUILD_DIR = runable
 
-CXXFLAGS = -m32 -ffreestanding -fno-pic -fno-stack-protector -mno-sse -mno-sse2 -mno-mmx -mno-80387 -O2 -Wall -Wextra
+CXXFLAGS = -m32 -ffreestanding -fno-pic -fno-stack-protector -mno-sse -mno-sse2 -mno-mmx -mno-80387 -O2 -Wall -Wextra -fno-exceptions -fno-rtti -fno-threadsafe-statics -fno-asynchronous-unwind-tables -fno-tree-loop-distribute-patterns -MMD -MP
 LDFLAGS  = -m elf_i386 -T BIOS/kernel/linker.ld -nostdlib
 
 OVMF_CODE = /usr/share/edk2/x64/OVMF_CODE.4m.fd
@@ -9,13 +9,10 @@ OVMF_VARS = /usr/share/edk2/x64/OVMF_VARS.4m.fd
 ESP_IMG = $(BUILD_DIR)/UEFIRun/esp.img
 
 
-CPP_FILES := $(shell find BIOS/kernel -name "*.cpp")
+CPP_FILES := $(shell find BIOS/kernel BIOS/driver -name "*.cpp")
 OBJ_FILES := $(CPP_FILES:%.cpp=$(BUILD_DIR)/%.o)
 
 
-VGA_OBJ = runable/BIOS/driver/vga/vga.o
-STRING_OBJ = runable/BIOS/driver/string/string.o
-KEYBOARD_OBJ = runable/BIOS/driver/keyboard/keyboard.o
 
 
 .PHONY: all bios uefi clean run-bios run-uefi run-bios-log run-uefi-log
@@ -41,35 +38,14 @@ $(BUILD_DIR)/BIOS/kernel/start.o: BIOS/kernel/start.asm
 	nasm -f elf32 $< -o $@
 
 
-runable/BIOS/driver/vga/vga.o:
-	mkdir -p runable/BIOS/driver/vga/
-	g++ $(CXXFLAGS) -c BIOS/driver/vga/vga.cpp -o runable/BIOS/driver/vga/vga.o
-
-
-runable/BIOS/driver/string/string.o:
-	mkdir -p runable/BIOS/driver/string/
-	g++ $(CXXFLAGS) -c BIOS/driver/string/string.cpp -o runable/BIOS/driver/string/string.o
-
-
-runable/BIOS/driver/keyboard/keyboard.o:
-	mkdir -p runable/BIOS/driver/keyboard/
-	g++ $(CXXFLAGS) -c BIOS/driver/keyboard/keyboard.cpp -o runable/BIOS/driver/keyboard/keyboard.o
-
-
 $(BUILD_DIR)/BIOS/kernel/kernel.elf: \
 	$(BUILD_DIR)/BIOS/kernel/start.o \
 	$(OBJ_FILES) \
-	$(VGA_OBJ) \
-	$(STRING_OBJ) \
-	$(KEYBOARD_OBJ) \
 	BIOS/kernel/linker.ld
 
 	ld $(LDFLAGS) -o $@ \
 	$(BUILD_DIR)/BIOS/kernel/start.o \
-	$(OBJ_FILES) \
-	$(VGA_OBJ) \
-	$(STRING_OBJ) \
-	$(KEYBOARD_OBJ)
+	$(OBJ_FILES)
 
 
 $(BUILD_DIR)/BIOS/kernel/kernel.bin: $(BUILD_DIR)/BIOS/kernel/kernel.elf
@@ -114,6 +90,7 @@ $(BUILD_DIR)/BIOSRun/os.img: \
 
 	mkdir -p $(dir $@)
 	cat $^ > $@
+	truncate -s 1440K $@
 
 
 run-bios: bios
@@ -202,3 +179,5 @@ run-uefi-log: uefi $(ESP_IMG)
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+-include $(OBJ_FILES:.o=.d)
