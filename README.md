@@ -7,7 +7,7 @@
 |_|\_|\_,_\__|_\___\___/_||_|  \___/|___/
 </pre>
 
-**A hobby operating system for BIOS (32-bit) and UEFI (x86_64), designed with the goal of simulating a virtual universe based on the fundamental laws of quantum physics and astrophysics :)**
+**A hobby operating system for BIOS (32-bit) and UEFI (x86_64), designed with the goal of simulating universe based on the fundamental laws of quantum physics and astrophysics :)**
 
 [Quick start](#quick-start) · [Commands](#commands) · [USB](#boot-on-real-hardware)
 
